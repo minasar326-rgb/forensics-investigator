@@ -1,0 +1,62 @@
+name: build-and-release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --name forensics-investigator --add-data "make_sample.py:." forensics.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forensics-linux
+          path: dist/forensics-investigator
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --name forensics-investigator --add-data "make_sample.py;." forensics.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forensics-windows
+          path: dist/forensics-investigator.exe
+
+  release:
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package artifacts
+        run: |
+          mkdir -p dist
+          cp artifacts/forensics-linux/forensics-investigator dist/forensics-investigator-linux
+          cp artifacts/forensics-windows/forensics-investigator.exe dist/forensics-investigator-windows.exe
+          chmod +x dist/forensics-investigator-linux
+          ls -la dist/
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete v1.1.0 -y --cleanup-tag -R ${{ github.repository }} 2>/dev/null || true
+          gh release create v1.1.0 dist/forensics-investigator-linux dist/forensics-investigator-windows.exe -R ${{ github.repository }} \
+            --title "Forensic Investigator v1.1.0" \
+            --notes "Digital forensics triage app (read-only, authorized evidence only). Download forensics-investigator-windows.exe for Windows (double-click) or forensics-investigator-linux for Kali/Linux (chmod +x, then run). A page opens in your browser: enter the evidence folder (or use the demo data button) and click Investigate. See README for details."

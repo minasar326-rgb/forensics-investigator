@@ -8,6 +8,18 @@
 
 ---
 
+## 📱 Download the app (double-click) | حمّل الابليكيشن (دبل كليك)
+
+**AR:** من صفحة [Releases](https://github.com/minasar326-rgb/forensics-investigator/releases) حمّل:
+- **Windows:** `forensics-investigator-windows.exe` → دبل كليك.
+- **Kali / Linux:** `forensics-investigator-linux` ثم `chmod +x forensics-investigator-linux` وشغّله (دبل كليك أو من الترمينال).
+
+يفتح صفحة في المتصفح: اكتب مسار مجلد الأدلة (أو اضغط زر البيانات التجريبية) واضغط **حقّق** — يظهر التقرير التفاعلي في المتصفح، مع ملفات JSON وCSV وملف البصمات. التقرير يُحفظ في مجلد مؤقت منفصل — **الأداة لا تكتب أي شيء داخل مجلد الأدلة إطلاقًا** (قراءة فقط).
+
+**EN:** From [Releases](https://github.com/minasar326-rgb/forensics-investigator/releases) download `forensics-investigator-windows.exe` (Windows, double-click) or `forensics-investigator-linux` (Kali/Linux, `chmod +x` then run). A page opens in your browser: enter the evidence folder path (or use the demo-data button) and click **Investigate** — the interactive report opens in the browser, with JSON/CSV/hash files. Reports go to a separate temporary folder — the tool **never writes inside the evidence folder** (read-only).
+
+---
+
 ## ⚖️ Legal & ethics | الجانب القانوني
 - **AR:** استخدم الأداة فقط على أدلة مصرّح لك بفحصها (جهازك، أو بتفويض كتابي). الفحص بدون إذن جريمة في أغلب الدول.
 - **EN:** Use only on evidence you are authorized to examine. All sample data in this repo is fabricated (documentation-range IPs `203.0.113.x`, fake users, harmless files).
@@ -47,6 +59,7 @@ python3 forensics.py EVIDENCE_DIR [options]
 | `--investigator NAME` | Investigator name | اسم المحقق |
 | `--year YYYY` | Year for syslog lines (syslog has no year). Default: file's modified year | سنة السجل |
 | `--verify HASHES_CSV` | Compare against a previous `hashes.csv`: modified/added/removed → critical/high findings | فحص سلامة الأدلة |
+| `--app` | Open the web app in your browser (also the default when no folder is given) | فتح واجهة الابليكيشن في المتصفح |
 | `--version` | Print version | الإصدار |
 
 `python3 make_sample.py [DEST]` creates the demo evidence. Tests: `python3 -m unittest discover -s tests`.

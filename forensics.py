@@ -6,10 +6,10 @@ Forensic Investigator - digital forensics triage tool (zero dependencies).
 READ-ONLY by design: the tool never writes inside the evidence folder.
 Use only on evidence you are authorized to examine.
 """
-import argparse, csv, datetime as dt, hashlib, html, json, os, re, struct, sys, zipfile
+import argparse, csv, datetime as dt, hashlib, html, json, os, re, struct, sys, tempfile, zipfile
 from collections import defaultdict, Counter
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 UTC = dt.timezone.utc
 
 # ---------------------------------------------------------------- helpers
@@ -501,13 +501,17 @@ def investigate(root, case_id="CASE-001", investigator="Analyst", year=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Forensic Investigator: analyze an evidence folder (read-only) and generate an investigation report.")
-    ap.add_argument("evidence", help="evidence folder (logs + files) / مجلد الأدلة")
+    ap.add_argument("evidence", nargs="?", help="evidence folder (logs + files) / مجلد الأدلة")
     ap.add_argument("-o", "--out", default="report", help="output folder (must NOT be inside the evidence folder)")
+    ap.add_argument("--app", action="store_true", help="open the web app in your browser (default when no folder is given)")
     ap.add_argument("--case", default="CASE-001"); ap.add_argument("--investigator", default="Analyst")
     ap.add_argument("--year", type=int, help="year for syslog lines (they carry none); default = file modified year")
     ap.add_argument("--verify", metavar="HASHES_CSV", help="compare evidence against an earlier hashes.csv (integrity check)")
     ap.add_argument("--version", action="version", version=__version__)
     a = ap.parse_args(argv)
+    if a.app or not a.evidence:
+        run_app()
+        return 0
     ev = os.path.abspath(a.evidence); out = os.path.abspath(a.out)
     if out == ev or out.startswith(ev + os.sep):
         raise SystemExit("Refusing to write the report inside the evidence folder (read-only rule). Choose another --out.")
@@ -520,19 +524,320 @@ def main(argv=None):
         for p in v["removed"]: case["findings"].insert(0, finding("high", "INTEGRITY_REMOVED", "ملف محذوف عن المانيفست: %s" % p, "File missing vs manifest: %s" % p, "", p))
         case["summary"]["findings"] = len(case["findings"]); case["summary"]["by_severity"] = dict(Counter(f["severity"] for f in case["findings"]))
         print("Integrity: %d modified, %d added, %d removed, %d unchanged" % (len(v["modified"]), len(v["added"]), len(v["removed"]), v["unchanged"]))
-    os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, "report.html"), "w", encoding="utf-8") as f: f.write(render_html(case))
-    with open(os.path.join(out, "report.json"), "w", encoding="utf-8") as f: json.dump(case, f, ensure_ascii=False, indent=2)
-    with open(os.path.join(out, "timeline.csv"), "w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f); w.writerow(["time_utc", "source", "type", "ip", "user", "description"])
-        for t in case["timeline"]: w.writerow([t["ts"], t["source"], t["code"], t["ip"], t["user"], t["text"]])
-    with open(os.path.join(out, "hashes.csv"), "w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f); w.writerow(["path", "size", "md5", "sha1", "sha256"])
-        for x in case["files"]: w.writerow([x["path"], x["size"], x["md5"], x["sha1"], x["sha256"]])
+    write_report_files(case, out)
     s = case["summary"]
     print("Files: %d | Log events: %d | Timeline: %d | Findings: %d %s" % (s["files"], s["events"], s["timeline"], s["findings"], s["by_severity"]))
     print("Report: " + os.path.join(out, "report.html"))
     return 0
+
+
+
+# ---------------------------------------------------------------------------
+# App mode (double-click): local web UI
+# ---------------------------------------------------------------------------
+APP_PAGE = r"""<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forensic Investigator - أداة التحقيق الجنائي</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI", Tahoma, Roboto, Arial, sans-serif; background:#f6f8fa; color:#202124; min-height:100vh; }
+  .wrap { max-width:860px; margin:0 auto; padding:20px 16px 60px; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+  .brand { display:flex; align-items:center; gap:10px; }
+  .logo { width:40px; height:40px; border-radius:12px; background:#2f6bff; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px; }
+  h1 { font-size:20px; margin:0; color:#2f6bff; }
+  .sub { color:#5f6368; font-size:13px; margin-top:2px; }
+  .lang { border:1px solid #dadce0; background:#fff; color:#2f6bff; border-radius:999px; padding:7px 16px; font-size:13px; cursor:pointer; font-family:inherit; }
+  .card { background:#fff; border:1px solid #e0e3e7; border-radius:16px; padding:20px; margin-bottom:16px; }
+  .legal { background:#fef7e0; border:1px solid #f9e3a1; border-radius:12px; padding:12px 14px; font-size:13px; color:#795100; margin-bottom:14px; line-height:1.7; }
+  label.f { display:block; font-size:13px; font-weight:600; color:#3c4043; margin:12px 0 6px; }
+  input[type=text] { width:100%; padding:11px 14px; border:1px solid #dadce0; border-radius:10px; font-size:15px; font-family:inherit; background:#fff; color:#202124; }
+  input[type=text]:focus { outline:2px solid #a8c7fa; border-color:#2f6bff; }
+  .path { direction:ltr; text-align:left; }
+  .hint { font-size:12px; color:#80868b; margin-top:5px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; }
+  .row > div { flex:1; min-width:180px; }
+  .scanbtn { width:100%; margin-top:18px; padding:14px; font-size:17px; font-weight:700; border:0; border-radius:12px; background:#2f6bff; color:#fff; cursor:pointer; font-family:inherit; }
+  .scanbtn:disabled { background:#b3c7e8; cursor:not-allowed; }
+  .demobtn { width:100%; margin-top:10px; padding:11px; font-size:14px; font-weight:600; border:1px solid #2f6bff; border-radius:12px; background:#fff; color:#2f6bff; cursor:pointer; font-family:inherit; }
+  .demobtn:disabled { opacity:.5; cursor:not-allowed; }
+  .progress-wrap { display:none; }
+  .status { font-size:14px; color:#3c4043; display:flex; align-items:center; gap:10px; }
+  .spinner { width:18px; height:18px; border:3px solid #d2e3fc; border-top-color:#2f6bff; border-radius:50%; animation:spin 1s linear infinite; flex:none; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .log { margin-top:12px; background:#0f1622; color:#c8e1c8; font-family:ui-monospace,Consolas,monospace; font-size:12px; border-radius:10px; padding:12px; max-height:200px; overflow:auto; direction:ltr; text-align:left; white-space:pre-wrap; }
+  .results { display:none; }
+  .cards { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+  .stat { background:#fff; border:1px solid #e0e3e7; border-radius:12px; padding:12px 18px; min-width:110px; flex:1; text-align:center; }
+  .stat .num { font-size:26px; font-weight:700; color:#2f6bff; }
+  .stat .lbl { font-size:11px; color:#5f6368; margin-top:2px; }
+  .dl { display:flex; gap:10px; flex-wrap:wrap; margin-top:4px; }
+  .dl a { flex:1; text-align:center; text-decoration:none; border:1px solid #2f6bff; color:#2f6bff; background:#fff; padding:11px; border-radius:10px; font-size:14px; font-weight:600; min-width:140px; }
+  .dl .primary { background:#2f6bff; color:#fff; }
+  .err { background:#fce8e6; color:#a50e0e; border-radius:12px; padding:12px 14px; font-size:14px; display:none; margin-bottom:14px; direction:ltr; }
+  footer { text-align:center; color:#9aa0a6; font-size:12px; margin-top:30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">FI</div>
+      <div>
+        <h1>Forensic Investigator</h1>
+        <div class="sub" data-ar="أداة التحقيق الجنائي - قراءة فقط، لا تعدّل الأدلة" data-en="Digital forensics triage - read-only, evidence is never modified">أداة التحقيق الجنائي - قراءة فقط، لا تعدّل الأدلة</div>
+      </div>
+    </div>
+    <button class="lang" id="langBtn">English</button>
+  </div>
+
+  <div class="card">
+    <div class="legal" data-ar="افحص فقط أدلة مصرّح لك بفحصها. الأداة للقراءة فقط: لا تكتب أي شيء داخل مجلد الأدلة إطلاقًا، والتقرير يُحفظ في مجلد مؤقت منفصل."
+         data-en="Examine only evidence you are authorized to examine. The tool is read-only: it never writes inside the evidence folder; reports go to a separate temporary folder.">
+      افحص فقط أدلة مصرّح لك بفحصها. الأداة للقراءة فقط: لا تكتب أي شيء داخل مجلد الأدلة إطلاقًا، والتقرير يُحفظ في مجلد مؤقت منفصل.
+    </div>
+    <label class="f" data-ar="مسار مجلد الأدلة" data-en="Evidence folder path">مسار مجلد الأدلة</label>
+    <input type="text" id="evidence" class="path" placeholder="/home/kali/evidence/case-001">
+    <div class="hint" data-ar="مجلد فيه السجلات والملفات المضبوطة (انسخها من النظام المصاب أولًا). أو استخدم الزر التجريبي بالأسفل." data-en="A folder with the seized logs and files (copied from the affected system first). Or use the demo button below.">مجلد فيه السجلات والملفات المضبوطة (انسخها من النظام المصاب أولًا). أو استخدم الزر التجريبي بالأسفل.</div>
+    <div class="row">
+      <div>
+        <label class="f" data-ar="رقم القضية (اختياري)" data-en="Case ID (optional)">رقم القضية (اختياري)</label>
+        <input type="text" id="case_id" class="path" placeholder="CASE-001">
+      </div>
+      <div>
+        <label class="f" data-ar="اسم المحقق (اختياري)" data-en="Investigator name (optional)">اسم المحقق (اختياري)</label>
+        <input type="text" id="investigator" class="path" placeholder="Mina">
+      </div>
+    </div>
+    <button class="scanbtn" id="go" data-ar="حقّق" data-en="Investigate">حقّق</button>
+    <button class="demobtn" id="demo" data-ar="أنشئ بيانات تجريبية وهمية وحقّق فيها (للتجربة)" data-en="Generate fake demo evidence and investigate it (for practice)">أنشئ بيانات تجريبية وهمية وحقّق فيها (للتجربة)</button>
+  </div>
+
+  <div class="err" id="err"></div>
+
+  <div class="card progress-wrap" id="prog">
+    <div class="status"><div class="spinner"></div><span data-ar="جاري التحليل…" data-en="Analyzing…">جاري التحليل…</span></div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <div class="card results" id="res">
+    <div class="cards">
+      <div class="stat"><div class="num" id="s_files">0</div><div class="lbl" data-ar="ملفات" data-en="Files">ملفات</div></div>
+      <div class="stat"><div class="num" id="s_events">0</div><div class="lbl" data-ar="أحداث سجلات" data-en="Log events">أحداث سجلات</div></div>
+      <div class="stat"><div class="num" id="s_tl">0</div><div class="lbl" data-ar="عناصر الخط الزمني" data-en="Timeline entries">عناصر الخط الزمني</div></div>
+      <div class="stat"><div class="num" id="s_find">0</div><div class="lbl" data-ar="نتائج مشبوهة" data-en="Findings">نتائج مشبوهة</div></div>
+    </div>
+    <div class="dl">
+      <a class="primary" href="/report.html" target="_blank" data-ar="افتح التقرير التفاعلي" data-en="Open the interactive report">افتح التقرير التفاعلي</a>
+      <a href="/timeline.csv" data-ar="الخط الزمني CSV" data-en="Timeline CSV">الخط الزمني CSV</a>
+      <a href="/hashes.csv" data-ar="بصمات الملفات CSV" data-en="File hashes CSV">بصمات الملفات CSV</a>
+      <a href="/report.json" data-ar="البيانات الخام JSON" data-en="Raw JSON">البيانات الخام JSON</a>
+    </div>
+  </div>
+
+  <footer>Forensic Investigator v__VERSION__ - <span data-ar="للاستخدام المُصرَّح به فقط" data-en="authorized use only">للاستخدام المُصرَّح به فقط</span></footer>
+</div>
+<script>
+const L = document.documentElement;
+function setLang(en){
+  L.lang = en ? 'en' : 'ar'; L.dir = en ? 'ltr' : 'rtl';
+  document.getElementById('langBtn').textContent = en ? 'العربية' : 'English';
+  document.querySelectorAll('[data-ar]').forEach(x => { x.textContent = en ? x.dataset.en : x.dataset.ar; });
+}
+document.getElementById('langBtn').onclick = () => setLang(L.lang === 'ar');
+const errBox = document.getElementById('err'), prog = document.getElementById('prog'),
+      res = document.getElementById('res'), logBox = document.getElementById('log'),
+      goBtn = document.getElementById('go'), demoBtn = document.getElementById('demo');
+let timer = null;
+function showErr(m){ errBox.textContent = m; errBox.style.display = 'block'; }
+async function start(useSample){
+  errBox.style.display = 'none'; res.style.display = 'none';
+  const body = { evidence: document.getElementById('evidence').value.trim(),
+                 use_sample: useSample,
+                 case_id: document.getElementById('case_id').value.trim(),
+                 investigator: document.getElementById('investigator').value.trim() };
+  if (!useSample && !body.evidence) { showErr(L.lang === 'ar' ? 'اكتب مسار مجلد الأدلة أولًا' : 'Enter the evidence folder path first'); return; }
+  const r = await fetch('/api/investigate', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { showErr(j.error || 'error'); return; }
+  goBtn.disabled = true; demoBtn.disabled = true;
+  prog.style.display = 'block'; logBox.textContent = '';
+  timer = setInterval(poll, 700); poll();
+}
+async function poll(){
+  const j = await (await fetch('/api/status')).json();
+  logBox.textContent = (j.log || []).join('\n'); logBox.scrollTop = logBox.scrollHeight;
+  if (j.state === 'done') {
+    clearInterval(timer); goBtn.disabled = false; demoBtn.disabled = false; prog.style.display = 'none';
+    document.getElementById('s_files').textContent = j.summary.files;
+    document.getElementById('s_events').textContent = j.summary.events;
+    document.getElementById('s_tl').textContent = j.summary.timeline;
+    document.getElementById('s_find').textContent = j.summary.findings;
+    res.style.display = 'block';
+    window.open('/report.html', '_blank');
+  } else if (j.state === 'error') {
+    clearInterval(timer); goBtn.disabled = false; demoBtn.disabled = false; prog.style.display = 'none';
+    showErr(j.error || 'error');
+  }
+}
+goBtn.onclick = () => start(false);
+demoBtn.onclick = () => start(true);
+</script>
+</body>
+</html>"""
+
+
+def write_report_files(case, out):
+    """Write report.html / report.json / timeline.csv / hashes.csv into out (never the evidence folder)."""
+    os.makedirs(out, exist_ok=True)
+    hp = os.path.join(out, "report.html")
+    jp = os.path.join(out, "report.json")
+    cp = os.path.join(out, "timeline.csv")
+    sp = os.path.join(out, "hashes.csv")
+    with open(hp, "w", encoding="utf-8") as f: f.write(render_html(case))
+    with open(jp, "w", encoding="utf-8") as f: json.dump(case, f, ensure_ascii=False, indent=2)
+    with open(cp, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f); w.writerow(["time_utc", "source", "type", "ip", "user", "description"])
+        for t in case["timeline"]: w.writerow([t["ts"], t["source"], t["code"], t["ip"], t["user"], t["text"]])
+    with open(sp, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f); w.writerow(["path", "size", "md5", "sha1", "sha256"])
+        for x in case["files"]: w.writerow([x["path"], x["size"], x["md5"], x["sha1"], x["sha256"]])
+    return {"html": hp, "json": jp, "csv": cp, "hashes": sp}
+
+
+def run_app():
+    import threading, webbrowser
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    sample_gen = os.path.join(base, "make_sample.py")
+    job = {"state": "idle", "log": [], "error": "", "summary": None, "files": {}}
+    lock = threading.Lock()
+
+    def log(m):
+        with lock:
+            job["log"].append(str(m))
+            job["log"] = job["log"][-300:]
+
+    def make_sample(dest):
+        if not os.path.isfile(sample_gen):
+            raise SystemExit("make_sample.py is not bundled with this build.")
+        ns = {"__name__": "make_sample"}
+        with open(sample_gen, encoding="utf-8") as fh:
+            code = fh.read()
+        exec(compile(code, sample_gen, "exec"), ns)
+        ns["main"](dest)
+
+    def do_investigate(evidence, use_sample, case_id, investigator):
+        try:
+            if use_sample:
+                evidence = os.path.join(tempfile.mkdtemp(prefix="forensics_demo_"), "sample_evidence")
+                log("Generating fake demo evidence: " + evidence)
+                make_sample(evidence)
+            evidence = os.path.abspath(evidence)
+            if not os.path.isdir(evidence):
+                raise SystemExit("Evidence folder not found: %s" % evidence)
+            # read-only rule: the report always goes to a fresh temporary folder,
+            # never inside the evidence folder
+            out = tempfile.mkdtemp(prefix="forensics_report_")
+            log("Analyzing %s ..." % evidence)
+            case = investigate(evidence, case_id or "CASE-001", investigator or "Analyst")
+            paths = write_report_files(case, out)
+            s = case["summary"]
+            log("Done: %d files, %d log events, %d timeline entries, %d findings" % (
+                s["files"], s["events"], s["timeline"], s["findings"]))
+            log("Report folder: " + out)
+            with lock:
+                job["summary"] = s
+                job["files"] = paths
+                job["state"] = "done"
+        except (SystemExit, Exception) as e:
+            with lock:
+                job["state"] = "error"
+                job["error"] = str(e)
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, body, ctype="text/html; charset=utf-8"):
+            data = body.encode("utf-8") if isinstance(body, str) else body
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _serve_file(self, key, ctype):
+            with lock:
+                p = job["files"].get(key)
+            if not p or not os.path.isfile(p):
+                self._send(404, "no report yet", "text/plain")
+                return
+            with open(p, "rb") as f:
+                self._send(200, f.read(), ctype)
+
+        def do_GET(self):
+            path = self.path.split("?", 1)[0]
+            if path == "/" or path.startswith("/index"):
+                self._send(200, APP_PAGE.replace("__VERSION__", __version__))
+            elif path.startswith("/api/status"):
+                with lock:
+                    snap = {"state": job["state"], "log": list(job["log"]),
+                            "error": job["error"], "summary": job["summary"]}
+                self._send(200, json.dumps(snap), "application/json")
+            elif path.startswith("/report.html"):
+                self._serve_file("html", "text/html; charset=utf-8")
+            elif path.startswith("/report.json"):
+                self._serve_file("json", "application/json")
+            elif path.startswith("/timeline.csv"):
+                self._serve_file("csv", "text/csv; charset=utf-8")
+            elif path.startswith("/hashes.csv"):
+                self._serve_file("hashes", "text/csv; charset=utf-8")
+            else:
+                self._send(404, "not found", "text/plain")
+
+        def do_POST(self):
+            if not self.path.startswith("/api/investigate"):
+                self._send(404, "not found", "text/plain")
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(length) or b"{}")
+            except (ValueError, json.JSONDecodeError):
+                self._send(400, json.dumps({"error": "bad request"}), "application/json")
+                return
+            with lock:
+                if job["state"] == "running":
+                    self._send(409, json.dumps({"error": "an investigation is already running"}), "application/json")
+                    return
+                job.update({"state": "running", "log": [], "error": "", "summary": None, "files": {}})
+            t = threading.Thread(target=do_investigate, args=(
+                str(body.get("evidence") or ""), bool(body.get("use_sample")),
+                str(body.get("case_id") or ""), str(body.get("investigator") or "")), daemon=True)
+            t.start()
+            self._send(200, json.dumps({"ok": True}), "application/json")
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
+    url = "http://127.0.0.1:%d/" % port
+    print("Forensic Investigator app is running. Open this page in your browser:")
+    print("   " + url)
+    print("(close this window to stop it)")
+    try:
+        webbrowser.open(url)
+    except Exception:
+        pass
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
 
 if __name__ == "__main__":
     sys.exit(main())
