@@ -1,0 +1,77 @@
+time_utc,source,type,ip,user,description
+2026-10-15 09:30:00,file,FILE_MODIFIED,,,files/budget_q3.pdf
+2026-10-15 09:30:00,file,FILE_ACCESSED,,,files/budget_q3.pdf
+2026-11-18 12:00:00,file,FILE_MODIFIED,,,files/notes.txt
+2026-11-18 12:00:00,file,FILE_ACCESSED,,,files/notes.txt
+2026-11-18 16:42:10,metadata,EMBEDDED_DATETIMEORIGINAL,,,files/holiday.jpg (DateTimeOriginal)
+2026-11-19 10:00:00,file,FILE_MODIFIED,,,files/holiday.jpg
+2026-11-19 10:00:00,file,FILE_ACCESSED,,,files/holiday.jpg
+2026-11-19 10:00:00,file,FILE_MODIFIED,,,files/photo_copy.jpg
+2026-11-19 10:00:00,file,FILE_ACCESSED,,,files/photo_copy.jpg
+2026-11-20 02:14:01,auth,LOGIN_OK,198.51.100.10,mina,Nov 20 02:14:01 kali-srv sshd[2201]: Accepted publickey for mina from 198.51.100.10 port 50122 ssh2
+2026-11-21 01:10:00,web,WEB_REQUEST,198.51.100.77,,GET / HTTP/1.1 -> 200
+2026-11-21 01:10:05,web,WEB_REQUEST,198.51.100.77,,GET /about.html HTTP/1.1 -> 200
+2026-11-21 03:00:10,web,WEB_SCANNER,203.0.113.45,,GET /admin HTTP/1.1 -> 403
+2026-11-21 03:00:11,web,WEB_PROBE,203.0.113.45,,GET /.env HTTP/1.1 -> 403
+2026-11-21 03:00:12,web,WEB_PROBE,203.0.113.45,,GET /.git/config HTTP/1.1 -> 403
+2026-11-21 03:00:13,web,WEB_PROBE,203.0.113.45,,GET /wp-login.php HTTP/1.1 -> 404
+2026-11-21 03:00:14,web,WEB_PROBE,203.0.113.45,,GET /phpmyadmin/ HTTP/1.1 -> 404
+2026-11-21 03:00:15,web,WEB_REQUEST,203.0.113.45,,GET /backup.zip HTTP/1.1 -> 404
+2026-11-21 03:00:16,web,WEB_REQUEST,203.0.113.45,,GET /config.php HTTP/1.1 -> 404
+2026-11-21 03:00:17,web,WEB_PROBE,203.0.113.45,,GET /xmlrpc.php HTTP/1.1 -> 404
+2026-11-21 03:00:18,web,WEB_REQUEST,203.0.113.45,,GET /server-status HTTP/1.1 -> 404
+2026-11-21 03:00:19,web,WEB_REQUEST,203.0.113.45,,GET /old/ HTTP/1.1 -> 404
+2026-11-21 03:01:20,web,WEB_REQUEST,203.0.113.45,,GET /test/ HTTP/1.1 -> 404
+2026-11-21 03:01:21,web,WEB_REQUEST,203.0.113.45,,GET /db.sql HTTP/1.1 -> 404
+2026-11-21 03:05:01,web,WEB_SCANNER,203.0.113.45,,GET /products.php?id=1%27%20OR%201=1-- HTTP/1.1 -> 500
+2026-11-21 03:05:09,web,WEB_SQLI,203.0.113.45,,"GET /products.php?id=1%20UNION%20SELECT%20username,password%20FROM%20users HTTP/1.1 -> 200"
+2026-11-21 03:06:00,web,WEB_TRAVERSAL,203.0.113.45,,GET /download.php?file=../../../../etc/passwd HTTP/1.1 -> 200
+2026-11-21 03:10:05,auth,LOGIN_FAIL,203.0.113.45,admin,Nov 21 03:10:05 kali-srv sshd[3100]: Failed password for invalid user admin from 203.0.113.45 port 40000 ssh2
+2026-11-21 03:10:12,auth,LOGIN_FAIL,203.0.113.45,root,Nov 21 03:10:12 kali-srv sshd[3100]: Failed password for root from 203.0.113.45 port 40001 ssh2
+2026-11-21 03:10:19,auth,LOGIN_FAIL,203.0.113.45,test,Nov 21 03:10:19 kali-srv sshd[3100]: Failed password for invalid user test from 203.0.113.45 port 40002 ssh2
+2026-11-21 03:11:26,auth,LOGIN_FAIL,203.0.113.45,oracle,Nov 21 03:11:26 kali-srv sshd[3100]: Failed password for invalid user oracle from 203.0.113.45 port 40003 ssh2
+2026-11-21 03:11:33,auth,LOGIN_FAIL,203.0.113.45,ubuntu,Nov 21 03:11:33 kali-srv sshd[3100]: Failed password for invalid user ubuntu from 203.0.113.45 port 40004 ssh2
+2026-11-21 03:11:40,auth,LOGIN_FAIL,203.0.113.45,pi,Nov 21 03:11:40 kali-srv sshd[3100]: Failed password for invalid user pi from 203.0.113.45 port 40005 ssh2
+2026-11-21 03:12:47,auth,LOGIN_FAIL,203.0.113.45,admin,Nov 21 03:12:47 kali-srv sshd[3100]: Failed password for invalid user admin from 203.0.113.45 port 40006 ssh2
+2026-11-21 03:12:54,auth,LOGIN_FAIL,203.0.113.45,root,Nov 21 03:12:54 kali-srv sshd[3100]: Failed password for root from 203.0.113.45 port 40007 ssh2
+2026-11-21 03:19:40,auth,INVALID_USER,203.0.113.45,backup,Nov 21 03:19:40 kali-srv sshd[3105]: Invalid user backup from 203.0.113.45 port 40111
+2026-11-21 03:20:00,file,FILE_MODIFIED,,,files/invoice.pdf.exe
+2026-11-21 03:20:00,file,FILE_ACCESSED,,,files/invoice.pdf.exe
+2026-11-21 03:21:12,auth,LOGIN_OK,203.0.113.45,deploy,Nov 21 03:21:12 kali-srv sshd[3120]: Accepted password for deploy from 203.0.113.45 port 40222 ssh2
+2026-11-21 03:21:13,auth,SESSION_OPEN,,deploy(uid=1001),Nov 21 03:21:13 kali-srv sshd[3120]: pam_unix(sshd:session): session opened for user deploy(uid=1001) by (uid=0)
+2026-11-21 03:22:00,log,LOG,,,INFO deploy job started by user deploy
+2026-11-21 03:23:02,auth,SUDO,,deploy,Nov 21 03:23:02 kali-srv sudo:   deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/cat /etc/shadow
+2026-11-21 03:24:30,auth,USER_ADDED,,svc_update,"Nov 21 03:24:30 kali-srv useradd[3180]: new user: name=svc_update, UID=1002, GID=1002, home=/home/svc_update, shell=/bin/bash"
+2026-11-21 03:25:00,file,FILE_MODIFIED,,,tmp/.cache_update.sh
+2026-11-21 03:25:00,file,FILE_ACCESSED,,,tmp/.cache_update.sh
+2026-11-21 03:25:44,auth,SUDO,,deploy,Nov 21 03:25:44 kali-srv sudo:   deploy : TTY=pts/0 ; PWD=/tmp ; USER=root ; COMMAND=/usr/bin/chmod 777 /tmp/.cache_update.sh
+2026-11-21 03:26:00,file,FILE_MODIFIED,,,files/vacation.png
+2026-11-21 03:26:00,file,FILE_ACCESSED,,,files/vacation.png
+2026-11-21 03:26:15,log,LOG,,,WARN unexpected outbound connection to 203.0.113.45:4444
+2026-11-21 03:26:20,log,LOG,,,ERROR job aborted
+2026-11-21 03:27:00,file,FILE_MODIFIED,,,logs/app.log
+2026-11-21 03:27:00,file,FILE_ACCESSED,,,logs/app.log
+2026-11-21 03:27:10,auth,LOG,,,Nov 21 03:27:10 kali-srv sshd[3120]: Received disconnect from 203.0.113.45 port 40222:11: disconnected by user
+2026-11-21 03:28:00,file,FILE_MODIFIED,,,home/deploy/.bash_history
+2026-11-21 03:28:00,file,FILE_ACCESSED,,,home/deploy/.bash_history
+2026-11-21 03:30:00,file,FILE_MODIFIED,,,files/memo.docx
+2026-11-21 03:30:00,file,FILE_ACCESSED,,,files/memo.docx
+2026-11-21 04:40:00,web,WEB_XSS,203.0.113.99,,GET /search?q=<script>alert(1)</script> HTTP/1.1 -> 200
+2026-11-21 09:00:00,web,WEB_REQUEST,198.51.100.77,,GET /contact.html HTTP/1.1 -> 200
+2026-11-22 09:00:00,file,FILE_MODIFIED,,,logs/access.log
+2026-11-22 09:00:00,file,FILE_ACCESSED,,,logs/access.log
+2026-11-22 09:02:11,auth,LOGIN_OK,198.51.100.10,root,Nov 22 09:02:11 kali-srv sshd[4001]: Accepted publickey for root from 198.51.100.10 port 50999 ssh2
+2026-11-22 09:05:00,file,FILE_MODIFIED,,,logs/auth.log
+2026-11-22 09:05:00,file,FILE_ACCESSED,,,logs/auth.log
+2026-12-03 02:47:00,file,FILE_CHANGED,,,files/budget_q3.pdf
+2026-12-03 02:47:00,file,FILE_CHANGED,,,files/holiday.jpg
+2026-12-03 02:47:00,file,FILE_CHANGED,,,files/invoice.pdf.exe
+2026-12-03 02:47:00,file,FILE_CHANGED,,,files/memo.docx
+2026-12-03 02:47:00,file,FILE_CHANGED,,,files/notes.txt
+2026-12-03 02:47:00,file,FILE_CHANGED,,,files/photo_copy.jpg
+2026-12-03 02:47:00,file,FILE_CHANGED,,,files/vacation.png
+2026-12-03 02:47:00,file,FILE_CHANGED,,,home/deploy/.bash_history
+2026-12-03 02:47:00,file,FILE_CHANGED,,,logs/access.log
+2026-12-03 02:47:00,file,FILE_CHANGED,,,logs/app.log
+2026-12-03 02:47:00,file,FILE_CHANGED,,,logs/auth.log
+2026-12-03 02:47:00,file,FILE_CHANGED,,,tmp/.cache_update.sh

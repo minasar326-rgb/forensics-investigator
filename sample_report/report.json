@@ -1,0 +1,951 @@
+{
+  "case": {
+    "id": "DEMO-2026-001",
+    "investigator": "Mina",
+    "generated": "2026-12-03 02:47:24",
+    "root": "./sample_evidence",
+    "evidence_hash": "188dc523ef5e841c5de387d963f06a1f3fffaaffbfe2d25b4561083a9164fa5a",
+    "tool_version": "1.0.0"
+  },
+  "summary": {
+    "files": 12,
+    "events": 39,
+    "timeline": 76,
+    "findings": 16,
+    "by_severity": {
+      "critical": 2,
+      "high": 8,
+      "medium": 4,
+      "low": 1,
+      "info": 1
+    }
+  },
+  "findings": [
+    {
+      "severity": "critical",
+      "code": "COMPROMISE",
+      "ar": "دخول ناجح من نفس العنوان بعد التخمين: 203.0.113.45 (احتمال اختراق)",
+      "en": "Successful login from the same IP after failures: 203.0.113.45 (likely compromise)",
+      "detail": "User 'deploy' logged in at 2026-11-21 03:21:12",
+      "ref": "203.0.113.45"
+    },
+    {
+      "severity": "critical",
+      "code": "EXT_MISMATCH",
+      "ar": "ملف تنفيذي متخفي بامتداد مختلف: files/vacation.png",
+      "en": "Executable disguised with a non-executable extension: files/vacation.png",
+      "detail": "Windows PE executable",
+      "ref": "files/vacation.png"
+    },
+    {
+      "severity": "high",
+      "code": "BRUTE_FORCE",
+      "ar": "هجوم تخمين كلمات سر من 203.0.113.45",
+      "en": "Brute-force attempt from 203.0.113.45",
+      "detail": "9 failed attempts between 2026-11-21 03:10:05 and 2026-11-21 03:19:40. Users tried: admin, backup, oracle, pi, root, test, ubuntu",
+      "ref": "203.0.113.45"
+    },
+    {
+      "severity": "high",
+      "code": "SUDO_RISKY",
+      "ar": "أمر sudo حساس: deploy",
+      "en": "Sensitive sudo command by deploy",
+      "detail": "/usr/bin/cat /etc/shadow",
+      "ref": "auth.log:13"
+    },
+    {
+      "severity": "high",
+      "code": "USER_ADDED",
+      "ar": "تم إنشاء مستخدم جديد: svc_update",
+      "en": "New user account created: svc_update",
+      "detail": "Nov 21 03:24:30 kali-srv useradd[3180]: new user: name=svc_update, UID=1002, GID=1002, home=/home/svc_update, shell=/bin/bash",
+      "ref": "auth.log:14"
+    },
+    {
+      "severity": "high",
+      "code": "SUDO_RISKY",
+      "ar": "أمر sudo حساس: deploy",
+      "en": "Sensitive sudo command by deploy",
+      "detail": "/usr/bin/chmod 777 /tmp/.cache_update.sh",
+      "ref": "auth.log:15"
+    },
+    {
+      "severity": "high",
+      "code": "WEB_SQLI",
+      "ar": "محاولات SQL Injection (1)",
+      "en": "SQL injection attempts (1)",
+      "detail": "Top sources: 203.0.113.45 x1",
+      "ref": ""
+    },
+    {
+      "severity": "high",
+      "code": "WEB_TRAVERSAL",
+      "ar": "محاولات Path Traversal (1)",
+      "en": "Path traversal attempts (1)",
+      "detail": "Top sources: 203.0.113.45 x1",
+      "ref": ""
+    },
+    {
+      "severity": "high",
+      "code": "DOUBLE_EXT",
+      "ar": "امتداد مزدوج مشبوه: files/invoice.pdf.exe",
+      "en": "Suspicious double extension: files/invoice.pdf.exe",
+      "detail": "",
+      "ref": "files/invoice.pdf.exe"
+    },
+    {
+      "severity": "high",
+      "code": "EXEC_IN_TMP",
+      "ar": "تنفيذي/سكربت داخل مجلد مؤقت: tmp/.cache_update.sh",
+      "en": "Executable/script in a temp folder: tmp/.cache_update.sh",
+      "detail": "Script (shebang)",
+      "ref": "tmp/.cache_update.sh"
+    },
+    {
+      "severity": "medium",
+      "code": "ROOT_LOGIN",
+      "ar": "دخول مباشر بحساب root",
+      "en": "Direct root login",
+      "detail": "Nov 22 09:02:11 kali-srv sshd[4001]: Accepted publickey for root from 198.51.100.10 port 50999 ssh2",
+      "ref": "auth.log:17"
+    },
+    {
+      "severity": "medium",
+      "code": "WEB_XSS",
+      "ar": "محاولات XSS (1)",
+      "en": "XSS attempts (1)",
+      "detail": "Top sources: 203.0.113.99 x1",
+      "ref": ""
+    },
+    {
+      "severity": "medium",
+      "code": "WEB_SCANNER",
+      "ar": "زيارات من أدوات فحص آلية (3)",
+      "en": "Automated scanner traffic (3)",
+      "detail": "Top sources: 203.0.113.45 x3",
+      "ref": ""
+    },
+    {
+      "severity": "medium",
+      "code": "HIDDEN_EXEC",
+      "ar": "ملف مخفي قابل للتنفيذ: tmp/.cache_update.sh",
+      "en": "Hidden executable/script: tmp/.cache_update.sh",
+      "detail": "Script (shebang)",
+      "ref": "tmp/.cache_update.sh"
+    },
+    {
+      "severity": "low",
+      "code": "WEB_PROBE",
+      "ar": "فحص مسارات حساسة (admin/.env/.git) (5)",
+      "en": "Probing of sensitive paths (admin/.env/.git) (5)",
+      "detail": "Top sources: 203.0.113.45 x5",
+      "ref": ""
+    },
+    {
+      "severity": "info",
+      "code": "EXIF_GPS",
+      "ar": "صورة تحتوي موقع GPS: files/holiday.jpg",
+      "en": "Image contains GPS location: files/holiday.jpg",
+      "detail": "29.979200, 31.134200",
+      "ref": "files/holiday.jpg"
+    }
+  ],
+  "timeline": [
+    {
+      "ts": "2026-10-15 09:30:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "files/budget_q3.pdf",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-10-15 09:30:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "files/budget_q3.pdf",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-18 12:00:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "files/notes.txt",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-18 12:00:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "files/notes.txt",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-18 16:42:10",
+      "source": "metadata",
+      "code": "EMBEDDED_DATETIMEORIGINAL",
+      "text": "files/holiday.jpg (DateTimeOriginal)",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-19 10:00:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "files/holiday.jpg",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-19 10:00:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "files/holiday.jpg",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-19 10:00:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "files/photo_copy.jpg",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-19 10:00:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "files/photo_copy.jpg",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-20 02:14:01",
+      "source": "auth",
+      "code": "LOGIN_OK",
+      "text": "Nov 20 02:14:01 kali-srv sshd[2201]: Accepted publickey for mina from 198.51.100.10 port 50122 ssh2",
+      "ip": "198.51.100.10",
+      "user": "mina"
+    },
+    {
+      "ts": "2026-11-21 01:10:00",
+      "source": "web",
+      "code": "WEB_REQUEST",
+      "text": "GET / HTTP/1.1 -> 200",
+      "ip": "198.51.100.77",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 01:10:05",
+      "source": "web",
+      "code": "WEB_REQUEST",
+      "text": "GET /about.html HTTP/1.1 -> 200",
+      "ip": "198.51.100.77",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:00:10",
+      "source": "web",
+      "code": "WEB_SCANNER",
+      "text": "GET /admin HTTP/1.1 -> 403",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:00:11",
+      "source": "web",
+      "code": "WEB_PROBE",
+      "text": "GET /.env HTTP/1.1 -> 403",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:00:12",
+      "source": "web",
+      "code": "WEB_PROBE",
+      "text": "GET /.git/config HTTP/1.1 -> 403",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:00:13",
+      "source": "web",
+      "code": "WEB_PROBE",
+      "text": "GET /wp-login.php HTTP/1.1 -> 404",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:00:14",
+      "source": "web",
+      "code": "WEB_PROBE",
+      "text": "GET /phpmyadmin/ HTTP/1.1 -> 404",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:00:15",
+      "source": "web",
+      "code": "WEB_REQUEST",
+      "text": "GET /backup.zip HTTP/1.1 -> 404",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:00:16",
+      "source": "web",
+      "code": "WEB_REQUEST",
+      "text": "GET /config.php HTTP/1.1 -> 404",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:00:17",
+      "source": "web",
+      "code": "WEB_PROBE",
+      "text": "GET /xmlrpc.php HTTP/1.1 -> 404",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:00:18",
+      "source": "web",
+      "code": "WEB_REQUEST",
+      "text": "GET /server-status HTTP/1.1 -> 404",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:00:19",
+      "source": "web",
+      "code": "WEB_REQUEST",
+      "text": "GET /old/ HTTP/1.1 -> 404",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:01:20",
+      "source": "web",
+      "code": "WEB_REQUEST",
+      "text": "GET /test/ HTTP/1.1 -> 404",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:01:21",
+      "source": "web",
+      "code": "WEB_REQUEST",
+      "text": "GET /db.sql HTTP/1.1 -> 404",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:05:01",
+      "source": "web",
+      "code": "WEB_SCANNER",
+      "text": "GET /products.php?id=1%27%20OR%201=1-- HTTP/1.1 -> 500",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:05:09",
+      "source": "web",
+      "code": "WEB_SQLI",
+      "text": "GET /products.php?id=1%20UNION%20SELECT%20username,password%20FROM%20users HTTP/1.1 -> 200",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:06:00",
+      "source": "web",
+      "code": "WEB_TRAVERSAL",
+      "text": "GET /download.php?file=../../../../etc/passwd HTTP/1.1 -> 200",
+      "ip": "203.0.113.45",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:10:05",
+      "source": "auth",
+      "code": "LOGIN_FAIL",
+      "text": "Nov 21 03:10:05 kali-srv sshd[3100]: Failed password for invalid user admin from 203.0.113.45 port 40000 ssh2",
+      "ip": "203.0.113.45",
+      "user": "admin"
+    },
+    {
+      "ts": "2026-11-21 03:10:12",
+      "source": "auth",
+      "code": "LOGIN_FAIL",
+      "text": "Nov 21 03:10:12 kali-srv sshd[3100]: Failed password for root from 203.0.113.45 port 40001 ssh2",
+      "ip": "203.0.113.45",
+      "user": "root"
+    },
+    {
+      "ts": "2026-11-21 03:10:19",
+      "source": "auth",
+      "code": "LOGIN_FAIL",
+      "text": "Nov 21 03:10:19 kali-srv sshd[3100]: Failed password for invalid user test from 203.0.113.45 port 40002 ssh2",
+      "ip": "203.0.113.45",
+      "user": "test"
+    },
+    {
+      "ts": "2026-11-21 03:11:26",
+      "source": "auth",
+      "code": "LOGIN_FAIL",
+      "text": "Nov 21 03:11:26 kali-srv sshd[3100]: Failed password for invalid user oracle from 203.0.113.45 port 40003 ssh2",
+      "ip": "203.0.113.45",
+      "user": "oracle"
+    },
+    {
+      "ts": "2026-11-21 03:11:33",
+      "source": "auth",
+      "code": "LOGIN_FAIL",
+      "text": "Nov 21 03:11:33 kali-srv sshd[3100]: Failed password for invalid user ubuntu from 203.0.113.45 port 40004 ssh2",
+      "ip": "203.0.113.45",
+      "user": "ubuntu"
+    },
+    {
+      "ts": "2026-11-21 03:11:40",
+      "source": "auth",
+      "code": "LOGIN_FAIL",
+      "text": "Nov 21 03:11:40 kali-srv sshd[3100]: Failed password for invalid user pi from 203.0.113.45 port 40005 ssh2",
+      "ip": "203.0.113.45",
+      "user": "pi"
+    },
+    {
+      "ts": "2026-11-21 03:12:47",
+      "source": "auth",
+      "code": "LOGIN_FAIL",
+      "text": "Nov 21 03:12:47 kali-srv sshd[3100]: Failed password for invalid user admin from 203.0.113.45 port 40006 ssh2",
+      "ip": "203.0.113.45",
+      "user": "admin"
+    },
+    {
+      "ts": "2026-11-21 03:12:54",
+      "source": "auth",
+      "code": "LOGIN_FAIL",
+      "text": "Nov 21 03:12:54 kali-srv sshd[3100]: Failed password for root from 203.0.113.45 port 40007 ssh2",
+      "ip": "203.0.113.45",
+      "user": "root"
+    },
+    {
+      "ts": "2026-11-21 03:19:40",
+      "source": "auth",
+      "code": "INVALID_USER",
+      "text": "Nov 21 03:19:40 kali-srv sshd[3105]: Invalid user backup from 203.0.113.45 port 40111",
+      "ip": "203.0.113.45",
+      "user": "backup"
+    },
+    {
+      "ts": "2026-11-21 03:20:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "files/invoice.pdf.exe",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:20:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "files/invoice.pdf.exe",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:21:12",
+      "source": "auth",
+      "code": "LOGIN_OK",
+      "text": "Nov 21 03:21:12 kali-srv sshd[3120]: Accepted password for deploy from 203.0.113.45 port 40222 ssh2",
+      "ip": "203.0.113.45",
+      "user": "deploy"
+    },
+    {
+      "ts": "2026-11-21 03:21:13",
+      "source": "auth",
+      "code": "SESSION_OPEN",
+      "text": "Nov 21 03:21:13 kali-srv sshd[3120]: pam_unix(sshd:session): session opened for user deploy(uid=1001) by (uid=0)",
+      "ip": "",
+      "user": "deploy(uid=1001)"
+    },
+    {
+      "ts": "2026-11-21 03:22:00",
+      "source": "log",
+      "code": "LOG",
+      "text": "INFO deploy job started by user deploy",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:23:02",
+      "source": "auth",
+      "code": "SUDO",
+      "text": "Nov 21 03:23:02 kali-srv sudo:   deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/cat /etc/shadow",
+      "ip": "",
+      "user": "deploy"
+    },
+    {
+      "ts": "2026-11-21 03:24:30",
+      "source": "auth",
+      "code": "USER_ADDED",
+      "text": "Nov 21 03:24:30 kali-srv useradd[3180]: new user: name=svc_update, UID=1002, GID=1002, home=/home/svc_update, shell=/bin/bash",
+      "ip": "",
+      "user": "svc_update"
+    },
+    {
+      "ts": "2026-11-21 03:25:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "tmp/.cache_update.sh",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:25:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "tmp/.cache_update.sh",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:25:44",
+      "source": "auth",
+      "code": "SUDO",
+      "text": "Nov 21 03:25:44 kali-srv sudo:   deploy : TTY=pts/0 ; PWD=/tmp ; USER=root ; COMMAND=/usr/bin/chmod 777 /tmp/.cache_update.sh",
+      "ip": "",
+      "user": "deploy"
+    },
+    {
+      "ts": "2026-11-21 03:26:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "files/vacation.png",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:26:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "files/vacation.png",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:26:15",
+      "source": "log",
+      "code": "LOG",
+      "text": "WARN unexpected outbound connection to 203.0.113.45:4444",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:26:20",
+      "source": "log",
+      "code": "LOG",
+      "text": "ERROR job aborted",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:27:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "logs/app.log",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:27:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "logs/app.log",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:27:10",
+      "source": "auth",
+      "code": "LOG",
+      "text": "Nov 21 03:27:10 kali-srv sshd[3120]: Received disconnect from 203.0.113.45 port 40222:11: disconnected by user",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:28:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "home/deploy/.bash_history",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:28:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "home/deploy/.bash_history",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:30:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "files/memo.docx",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 03:30:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "files/memo.docx",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 04:40:00",
+      "source": "web",
+      "code": "WEB_XSS",
+      "text": "GET /search?q=<script>alert(1)</script> HTTP/1.1 -> 200",
+      "ip": "203.0.113.99",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-21 09:00:00",
+      "source": "web",
+      "code": "WEB_REQUEST",
+      "text": "GET /contact.html HTTP/1.1 -> 200",
+      "ip": "198.51.100.77",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-22 09:00:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "logs/access.log",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-22 09:00:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "logs/access.log",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-22 09:02:11",
+      "source": "auth",
+      "code": "LOGIN_OK",
+      "text": "Nov 22 09:02:11 kali-srv sshd[4001]: Accepted publickey for root from 198.51.100.10 port 50999 ssh2",
+      "ip": "198.51.100.10",
+      "user": "root"
+    },
+    {
+      "ts": "2026-11-22 09:05:00",
+      "source": "file",
+      "code": "FILE_MODIFIED",
+      "text": "logs/auth.log",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-11-22 09:05:00",
+      "source": "file",
+      "code": "FILE_ACCESSED",
+      "text": "logs/auth.log",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "files/budget_q3.pdf",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "files/holiday.jpg",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "files/invoice.pdf.exe",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "files/memo.docx",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "files/notes.txt",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "files/photo_copy.jpg",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "files/vacation.png",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "home/deploy/.bash_history",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "logs/access.log",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "logs/app.log",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "logs/auth.log",
+      "ip": "",
+      "user": ""
+    },
+    {
+      "ts": "2026-12-03 02:47:00",
+      "source": "file",
+      "code": "FILE_CHANGED",
+      "text": "tmp/.cache_update.sh",
+      "ip": "",
+      "user": ""
+    }
+  ],
+  "files": [
+    {
+      "path": "files/budget_q3.pdf",
+      "size": 226,
+      "type": "PDF document",
+      "kind": "doc",
+      "mtime": "2026-10-15 09:30:00",
+      "atime": "2026-10-15 09:30:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o644",
+      "md5": "2f1e08770179c17eefad238a1c4a5b3a",
+      "sha1": "2d2594b417e13ee4791e9b354e8250d1a964f046",
+      "sha256": "f0c3e49b4206b51d2fbe795d1352023500ef2ef1b6801967da28ba3a69711c37",
+      "meta": {
+        "Author": "Sara Ahmed",
+        "Creator": "Microsoft Word",
+        "Producer": "Acrobat Distiller 10",
+        "CreationDate": "D:20261015093000Z",
+        "Title": "Q3 Budget"
+      }
+    },
+    {
+      "path": "files/holiday.jpg",
+      "size": 892,
+      "type": "JPEG image",
+      "kind": "image",
+      "mtime": "2026-11-19 10:00:00",
+      "atime": "2026-11-19 10:00:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o644",
+      "md5": "63b55ee409997730567c1afecb781e49",
+      "sha1": "7a208a3f63ce369b519e3fb685d30d7041ead5cd",
+      "sha256": "a0eceb3df0dcf1a464928bf1c426680d20f855c7743a911d72226c7fd81f0b0d",
+      "meta": {
+        "Make": "Canon",
+        "Model": "EOS 250D",
+        "Software": "Adobe Lightroom 6.0",
+        "DateTimeOriginal": "2026:11:18 16:42:10",
+        "GPS": "29.979200, 31.134200"
+      }
+    },
+    {
+      "path": "files/invoice.pdf.exe",
+      "size": 106,
+      "type": "Windows PE executable",
+      "kind": "exe",
+      "mtime": "2026-11-21 03:20:00",
+      "atime": "2026-11-21 03:20:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o644",
+      "md5": "b4aa44c4f6fc9797307274c11184ff7f",
+      "sha1": "9b709311298b9e00ea463f9f76a0035431e57828",
+      "sha256": "e05441f399c10df2e3decbe7a32221a03cc2935bb9faaab22de988764eaa5e94",
+      "meta": {}
+    },
+    {
+      "path": "files/memo.docx",
+      "size": 583,
+      "type": "ZIP / Office (OOXML) archive",
+      "kind": "archive",
+      "mtime": "2026-11-21 03:30:00",
+      "atime": "2026-11-21 03:30:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o644",
+      "md5": "655aa5de1733ac5ab21284da344c4c50",
+      "sha1": "a65ce17df6f054c57bb7b85dc02eb8bb7b7d4b28",
+      "sha256": "d300ba44f5d898abbcfb9e1fd1c2b649f2e257e2bd0b7c88bfa7bfd44749ba02",
+      "meta": {
+        "Author": "Omar Khaled",
+        "LastModifiedBy": "deploy",
+        "Created": "2026-11-10T08:00:00Z",
+        "Modified": "2026-11-21T03:30:00Z",
+        "Title": "Resignation"
+      }
+    },
+    {
+      "path": "files/notes.txt",
+      "size": 29,
+      "type": "Text",
+      "kind": "text",
+      "mtime": "2026-11-18 12:00:00",
+      "atime": "2026-11-18 12:00:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o644",
+      "md5": "346ab90283ed16764a5b6da021dfee0f",
+      "sha1": "5bf15172eb076052666d0164a5c8d6935f95eb5d",
+      "sha256": "5ec66b21ddee2f0b1c0c10a81b08b0fed09152bf0bf16f6d44b425e7b49a64b4",
+      "meta": {}
+    },
+    {
+      "path": "files/photo_copy.jpg",
+      "size": 632,
+      "type": "JPEG image",
+      "kind": "image",
+      "mtime": "2026-11-19 10:00:00",
+      "atime": "2026-11-19 10:00:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o644",
+      "md5": "79cee7e46f8ad639bdc5188d45aaac77",
+      "sha1": "d6279ac99d2076c820d04e66701c67102aac824e",
+      "sha256": "a56d269c98dbb1c0b0934f1e78a4550cc7ad0ff93be826ba0823899bb921f588",
+      "meta": {}
+    },
+    {
+      "path": "files/vacation.png",
+      "size": 69,
+      "type": "Windows PE executable",
+      "kind": "exe",
+      "mtime": "2026-11-21 03:26:00",
+      "atime": "2026-11-21 03:26:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o644",
+      "md5": "81fe9fe90d7a1894c8457cc03b41f256",
+      "sha1": "692558782cad23c969e92c4ed318ffd5f54ba9f2",
+      "sha256": "676baefa93fa8c444b1a43646f97b51a4d710bc52bf73a6ac36647277f53f041",
+      "meta": {}
+    },
+    {
+      "path": "home/deploy/.bash_history",
+      "size": 81,
+      "type": "Text",
+      "kind": "text",
+      "mtime": "2026-11-21 03:28:00",
+      "atime": "2026-11-21 03:28:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o644",
+      "md5": "eee45a452bffeefd13599ad4b8710296",
+      "sha1": "4797a37efb1fd1f11ff50593f0d4cf7f40869c5e",
+      "sha256": "ed391dfa16d5758defe450d57b853095d148910acccf025c9d8a1b5de202f614",
+      "meta": {}
+    },
+    {
+      "path": "logs/access.log",
+      "size": 1991,
+      "type": "Text",
+      "kind": "text",
+      "mtime": "2026-11-22 09:00:00",
+      "atime": "2026-11-22 09:00:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o644",
+      "md5": "0dba885e802e93d3863baccce18a2101",
+      "sha1": "498ae6147bf17d5956716c800dd389de713bcc96",
+      "sha256": "fc24f2f9d2f68c0abf9220345cb19a1e4ab393b3097626767c6ca8fd246d5c22",
+      "meta": {}
+    },
+    {
+      "path": "logs/app.log",
+      "size": 174,
+      "type": "Text",
+      "kind": "text",
+      "mtime": "2026-11-21 03:27:00",
+      "atime": "2026-11-21 03:27:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o644",
+      "md5": "bfb5009db5d73e02a27a6ca486b2727e",
+      "sha1": "55b5efa960aa03a0affe31893e9a769c94a2bfdd",
+      "sha256": "8f1f3cf598fca3996ac43c5ef788f15819f9fc44a2bf0a803354f7eb82fa3a9e",
+      "meta": {}
+    },
+    {
+      "path": "logs/auth.log",
+      "size": 1830,
+      "type": "Text",
+      "kind": "text",
+      "mtime": "2026-11-22 09:05:00",
+      "atime": "2026-11-22 09:05:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o644",
+      "md5": "d3d8b58b74c2f8fbd83bf0be4c66cb3f",
+      "sha1": "b844f7aeaf3206f81a27c3c25914b5378ab709a1",
+      "sha256": "a905af5619152d814760fee8cfb093eb98e3999f9fdab4ea1aad5c60ece9125e",
+      "meta": {}
+    },
+    {
+      "path": "tmp/.cache_update.sh",
+      "size": 68,
+      "type": "Script (shebang)",
+      "kind": "script",
+      "mtime": "2026-11-21 03:25:00",
+      "atime": "2026-11-21 03:25:00",
+      "ctime": "2026-12-03 02:47:00",
+      "mode": "0o777",
+      "md5": "c99fd11bc40730fd7f541a4fbd029f42",
+      "sha1": "1f54f5a2fee19ad743d4832c99e59b8f13477ac5",
+      "sha256": "e6b980fcc59be19bd2e00a802875daec147d50da55eb85630f7caa7ae130c097",
+      "meta": {}
+    }
+  ]
+}
