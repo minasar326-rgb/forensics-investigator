@@ -29,12 +29,16 @@
 |---|---|
 | **File inventory** | Walks the evidence tree, records size, mode (incl. SUID), mtime/atime/ctime, **MD5 + SHA-1 + SHA-256** in one pass |
 | **Real file type** | Detects type by magic bytes (ELF, PE, JPEG, PNG, PDF, ZIP/OOXML, GZIP, SQLite, scripts) not by extension |
-| **Metadata** | JPEG **EXIF** (camera, software, dates, **GPS**), PDF (author/creator/producer/dates), DOCX/XLSX/PPTX (author, last-modified-by, created/modified) |
+| **Metadata** | JPEG **EXIF** (camera, software, dates, **GPS**), PNG text chunks (authoring software/comments), PDF (author/creator/producer/dates), DOCX/XLSX/PPTX (author, last-modified-by, created/modified) |
+| **IOC extraction (v1.2.0)** | Pulls public IPs, URLs, emails and suspicious strings (PowerShell `-enc`/`downloadstring`, netcat `-e`, curl\|sh, mimikatz, LOLBins, crypto wallets) out of executables, scripts, documents and databases — aggregated in a deduplicated IOC table with the source file for each |
+| **Steganography hints (v1.2.0)** | Data appended after the JPEG/PNG end marker, abnormally high Shannon entropy in images/documents |
+| **Browser artifacts (v1.2.0)** | Parses Chrome/Edge/Brave `History` and Firefox `places.sqlite` **read-only** (immutable sqlite): visits, downloads and search terms join the timeline as browser events, with a top-URLs summary per profile |
+| **Timeline analysis (v1.2.0)** | On top of the merged UTC timeline: activity-burst detection (abnormal event spikes in one hour) and unusual night activity (00:00–05:00) findings |
 | **Log parsing** | Linux `auth.log`/syslog (SSH, sudo, useradd, sessions), Apache/Nginx combined access logs, generic ISO-timestamp logs |
 | **Detections** | Brute force, success-after-failures (compromise), new user, risky sudo (`/etc/shadow`, `chmod 777`, curl\|sh…), direct root login, SQLi / path traversal / XSS / scanner UAs / sensitive-path probing / 404 enumeration, executable disguised by extension, double extensions, hidden scripts, executables in `/tmp`, SUID files, future timestamps (tampering), GPS in photos, duplicate files |
 | **Timeline** | Merges file timestamps + embedded metadata dates + log events, sorted in UTC; searchable and filterable in the report |
-| **Integrity** | Evidence fingerprint (hash of all hashes) + `--verify` against an earlier `hashes.csv` (chain of custody) |
-| **Report** | `report.html` (light UI, Arabic RTL default + English toggle, printable), `report.json`, `timeline.csv`, `hashes.csv` |
+| **Integrity & custody** | Evidence fingerprint (hash of all hashes) + `--verify` against an earlier `hashes.csv` + `custody.txt` chain-of-custody record (case, investigator, UTC time, tool version, evidence fingerprint) |
+| **Report** | `report.html` (light UI, Arabic RTL default + English toggle, printable), `report.json`, `timeline.csv`, `hashes.csv`, `custody.txt` |
 | **Safety** | Read-only: refuses to write output inside the evidence folder; never follows symlinks; never executes evidence; corrupted files cannot crash a run |
 
 ## 🚀 Quick start | تشغيل سريع

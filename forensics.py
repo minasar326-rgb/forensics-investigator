@@ -9,7 +9,7 @@ Use only on evidence you are authorized to examine.
 import argparse, csv, datetime as dt, hashlib, html, json, os, re, struct, sys, tempfile, zipfile
 from collections import defaultdict, Counter
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 UTC = dt.timezone.utc
 
 # ---------------------------------------------------------------- helpers
@@ -142,9 +142,163 @@ def file_metadata(path, kind_name):
         if kind_name.startswith("JPEG"): return exif_from_jpeg(path)
         if kind_name.startswith("PDF"): return meta_from_pdf(path)
         if kind_name.startswith("ZIP"): return meta_from_ooxml(path)
+        if kind_name.startswith("PNG"): return png_text_meta(path)
     except Exception as ex:  # corrupted evidence must never crash the run
         return {"_error": str(ex)}
     return {}
+
+# ---------------------------------------------------------- deep artifact analysis
+def png_text_meta(path):
+    """Read PNG tEXt chunks (software, comments, creation tool)."""
+    res = {}
+    with open(path, "rb") as f:
+        data = f.read(1 << 20)
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"): return res
+    i = 8
+    while i + 8 < len(data):
+        (ln,) = struct.unpack_from(">I", data, i)
+        ctype = data[i + 4:i + 8]
+        if ctype == b"tEXt":
+            chunk = data[i + 8:i + 8 + ln]
+            if b"\x00" in chunk:
+                k, v = chunk.split(b"\x00", 1)
+                key = k.decode("latin-1", "replace")[:40]
+                val = v.decode("latin-1", "replace")[:200]
+                if key and val: res[key] = val
+        if ctype == b"IEND" or i + 12 + ln > len(data): break
+        i += 12 + ln
+    return res
+
+def shannon_entropy(raw):
+    if not raw: return 0.0
+    import math
+    cnt = Counter(raw)
+    n = len(raw)
+    return -sum((c / n) * math.log2(c / n) for c in cnt.values())
+
+def trailing_after_image(path, kind_name):
+    """Bytes hidden after the real end of a JPEG/PNG = classic stego/appended payload."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        return 0
+    if kind_name.startswith("JPEG"):
+        idx = data.rfind(b"\xff\xd9")
+        if idx != -1 and len(data) - (idx + 2) > 16:
+            return len(data) - (idx + 2)
+    if kind_name.startswith("PNG"):
+        idx = data.rfind(b"IEND")
+        if idx != -1 and len(data) - (idx + 8) > 16:
+            return len(data) - (idx + 8)
+    return 0
+
+IOC_IPV4 = re.compile(r"\b(?!(?:0|127|169\.254|10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\b)\d{1,3}(?:\.\d{1,3}){3}\b")
+IOC_URL = re.compile(r"https?://[\w.-]+(?::\d+)?(?:/[^\s'\"<>)\x00-\x1f]*)?")
+IOC_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]{2,}\b")
+SUSP_STRINGS = [
+    (re.compile(r"powershell.{0,40}(-enc|-e |-ec|encodedcommand|downloadstring|iex)", re.I), "PowerShell download/encoded command"),
+    (re.compile(r"\bnc(\.exe)?\s+-[a-z]*e\b|ncat.{0,20}-e", re.I), "netcat reverse shell"),
+    (re.compile(r"/bin/(ba)?sh -[ci]", re.I), "shell invocation string"),
+    (re.compile(r"\b(curl|wget)\b[^|\n]{0,80}\|\s*(ba)?sh", re.I), "download-and-execute string"),
+    (re.compile(r"\b(mimikatz|sekurlsa|lsadump|psexec|procdump)\b", re.I), "credential-hack tool reference"),
+    (re.compile(r"\b(cmd\.exe /c|regsvr32|rundll32|mshta|certutil -decode|bitsadmin)\b", re.I), "living-off-the-land binary string"),
+    (re.compile(r"\b(bitcoin|btc)\b.{0,30}\b[13][a-km-zA-HJ-NP-Z1-9]{25,34}\b"), "crypto wallet string"),
+]
+IOC_READ_MAX = 8 << 20
+
+def extract_iocs(path, kind):
+    """Pull IPs / URLs / emails / suspicious strings out of a file (capped read)."""
+    out = {"ips": [], "urls": [], "emails": [], "suspicious": []}
+    try:
+        with open(path, "rb") as f:
+            raw = f.read(IOC_READ_MAX)
+    except OSError:
+        return out
+    if kind not in ("exe", "script", "text", "doc", "data") and "binary" not in kind.lower():
+        return out
+    text = raw.decode("utf-8", "replace")
+    ips = Counter(m.group(0) for m in IOC_IPV4.finditer(text))
+    out["ips"] = [ip for ip, _ in ips.most_common(10)]
+    urls = Counter(m.group(0)[:150] for m in IOC_URL.finditer(text))
+    out["urls"] = [u for u, _ in urls.most_common(10)]
+    mails = Counter(m.group(0) for m in IOC_EMAIL.finditer(text))
+    out["emails"] = [x for x, _ in mails.most_common(5)]
+    for rx, label in SUSP_STRINGS:
+        m = rx.search(text)
+        if m: out["suspicious"].append(label + ": " + m.group(0)[:120])
+    return out
+
+# ---------------------------------------------------------- browser artifacts (read-only sqlite)
+def _chrome_ts(micros):
+    # WebKit timestamp: microseconds since 1601-01-01
+    try:
+        return (dt.datetime(1601, 1, 1, tzinfo=UTC) + dt.timedelta(microseconds=int(micros))).strftime("%Y-%m-%d %H:%M:%S")
+    except (ValueError, OverflowError):
+        return ""
+
+def _ff_ts(micros):
+    try:
+        return dt.datetime.fromtimestamp(int(micros) / 1e6, UTC).strftime("%Y-%m-%d %H:%M:%S"
+    )
+    except (ValueError, OverflowError, OSError):
+        return ""
+
+def parse_browser_db(path):
+    """Extract history/downloads/searches from Chrome 'History' or Firefox 'places.sqlite'.
+    Opens read-only + immutable: never touches the original evidence."""
+    import sqlite3
+    base = os.path.basename(path).lower()
+    events, summary = [], {"profile": None, "visits": 0, "downloads": 0, "searches": 0, "top_urls": []}
+    try:
+        con = sqlite3.connect("file:%s?mode=ro&immutable=1" % path.replace("?", "%3f"), uri=True)
+    except Exception:
+        return events, summary
+    try:
+        tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if base == "history" and "urls" in tables:  # Chrome / Edge / Brave
+            summary["profile"] = "Chromium"
+            top = []
+            for url, title, vc, last in con.execute(
+                    "SELECT url, title, visit_count, last_visit_time FROM urls ORDER BY last_visit_time DESC LIMIT 2000"):
+                ts = _chrome_ts(last)
+                if ts:
+                    events.append({"ts": ts, "source": "browser", "file": os.path.basename(path), "line": 0,
+                                   "code": "BROWSER_VISIT", "ip": "", "user": "", "text": "VISIT %s (%s)" % (url[:180], (title or "")[:80])})
+                top.append((url, vc))
+                summary["visits"] += 1
+            summary["top_urls"] = [u for u, _ in top[:15]]
+            if "downloads" in tables:
+                for target, url, start in con.execute(
+                        "SELECT target_path, tab_url, start_time FROM downloads ORDER BY start_time DESC LIMIT 500"):
+                    ts = _chrome_ts(start)
+                    if ts:
+                        events.append({"ts": ts, "source": "browser", "file": os.path.basename(path), "line": 0,
+                                       "code": "BROWSER_DOWNLOAD", "ip": "", "user": "",
+                                       "text": "DOWNLOAD %s <- %s" % ((target or "")[:120], (url or "")[:120])})
+                        summary["downloads"] += 1
+            if "keyword_search_terms" in tables:
+                for term, in con.execute("SELECT term FROM keyword_search_terms ORDER BY normalized_term LIMIT 500"):
+                    summary["searches"] += 1
+                    events.append({"ts": "", "source": "browser", "file": os.path.basename(path), "line": 0,
+                                   "code": "BROWSER_SEARCH", "ip": "", "user": "", "text": "SEARCH: %s" % term[:120]})
+        elif base == "places.sqlite" and "moz_places" in tables:  # Firefox
+            summary["profile"] = "Firefox"
+            top = []
+            for url, title, vc, last in con.execute(
+                    "SELECT url, title, visit_count, last_visit_date FROM moz_places WHERE last_visit_date IS NOT NULL ORDER BY last_visit_date DESC LIMIT 2000"):
+                ts = _ff_ts(last)
+                if ts:
+                    events.append({"ts": ts, "source": "browser", "file": os.path.basename(path), "line": 0,
+                                   "code": "BROWSER_VISIT", "ip": "", "user": "", "text": "VISIT %s (%s)" % (url[:180], (title or "")[:80])})
+                top.append((url, vc))
+                summary["visits"] += 1
+            summary["top_urls"] = [u for u, _ in top[:15]]
+    except Exception:
+        pass
+    finally:
+        con.close()
+    return events, summary
 
 # ---------------------------------------------------------------- file scan
 def hash_file(path):
@@ -174,9 +328,25 @@ def scan_files(root):
                     continue
                 head, hs = hash_file(p)
                 tname, kind = sniff(head)
-                files.append({"path": rel, "size": st.st_size, "type": tname, "kind": kind,
-                              "mtime": iso(st.st_mtime), "atime": iso(st.st_atime), "ctime": iso(st.st_ctime),
-                              "mode": oct(st.st_mode & 0o7777), **hs, "meta": file_metadata(p, tname)})
+                rec = {"path": rel, "size": st.st_size, "type": tname, "kind": kind,
+                       "mtime": iso(st.st_mtime), "atime": iso(st.st_atime), "ctime": iso(st.st_ctime),
+                       "mode": oct(st.st_mode & 0o7777), **hs, "meta": file_metadata(p, tname)}
+                # deep artifact analysis (capped so big disks stay fast)
+                if st.st_size <= (16 << 20):
+                    try:
+                        with open(p, "rb") as fh:
+                            sample = fh.read(256 << 10)
+                        rec["entropy"] = round(shannon_entropy(sample), 2)
+                    except OSError:
+                        rec["entropy"] = None
+                else:
+                    rec["entropy"] = None
+                rec["trailing_bytes"] = trailing_after_image(p, tname) if kind == "image" else 0
+                if kind in ("exe", "script", "text", "doc", "data") and st.st_size <= IOC_READ_MAX:
+                    rec["iocs"] = extract_iocs(p, kind)
+                else:
+                    rec["iocs"] = {"ips": [], "urls": [], "emails": [], "suspicious": []}
+                files.append(rec)
             except OSError as ex:
                 files.append({"path": rel, "size": 0, "type": "UNREADABLE: %s" % ex, "kind": "other", "mtime": "", "atime": "",
                               "ctime": "", "mode": "", "md5": "", "sha1": "", "sha256": "", "meta": {}})
@@ -350,6 +520,36 @@ def analyse(files, events):
         meta = f.get("meta") or {}
         if "GPS" in meta:
             F.append(finding("info", "EXIF_GPS", "صورة تحتوي موقع GPS: %s" % f["path"], "Image contains GPS location: %s" % f["path"], meta["GPS"], f["path"]))
+        # steganography / appended payload hints
+        if f.get("trailing_bytes"):
+            F.append(finding("medium", "STEG_APPEND", "بيانات مُلحقة بعد نهاية الصورة (اشتباه إخفاء): %s" % f["path"],
+                             "Data appended after the image end (steganography hint): %s" % f["path"],
+                             "%d trailing bytes after the official end marker" % f["trailing_bytes"], f["path"]))
+        ent = f.get("entropy")
+        if ent is not None and f["kind"] in ("image", "doc") and f["size"] > 50 * 1024 and ent > 7.2:
+            F.append(finding("low", "STEG_ENTROPY", "إنتروبيا عالية بشكل غير معتاد (%s): %s" % (ent, f["path"]),
+                             "Unusually high entropy (%s): %s" % (ent, f["path"]),
+                             "Compressed/encrypted content inside a document/image; review manually", f["path"]))
+        # suspicious strings inside executables and scripts
+        susp = (f.get("iocs") or {}).get("suspicious") or []
+        if susp:
+            sev = "high" if f["kind"] == "exe" else "medium"
+            F.append(finding(sev, "SUSP_STRINGS", "سلاسل مشبوهة داخل %s: %s" % (f["type"], f["path"]),
+                             "Suspicious strings inside %s: %s" % (f["type"], f["path"]),
+                             " | ".join(susp[:4]), f["path"]))
+    # --- timeline analysis: activity bursts and night activity
+    hours = Counter(t["ts"][:13] for t in events if t.get("ts"))
+    for hour, n in hours.most_common(5):
+        if n >= 50:
+            F.append(finding("medium", "ACTIVITY_BURST", "انفجار نشاط (%d حدث) في الساعة %s:00" % (n, hour),
+                             "Activity burst (%d events) at %s:00" % (n, hour),
+                             "A single hour holds an abnormal share of the log; review it closely", hour))
+    night = [e for e in events if e.get("ts") and 0 <= int(e["ts"][11:13]) < 5 and e["source"] in ("auth", "web")]
+    if len(night) >= 5:
+        ips = Counter(e["ip"] for e in night if e.get("ip")).most_common(3)
+        F.append(finding("low", "NIGHT_ACTIVITY", "نشاط ليلي غير معتاد (%d حدث بين 12 و 5 الفجر)" % len(night),
+                         "Unusual night activity (%d events between 00:00 and 05:00)" % len(night),
+                         "Top sources: " + ", ".join("%s x%d" % x for x in ips)))
     # duplicates by hash
     by = defaultdict(list)
     for f in files:
@@ -400,6 +600,19 @@ def render_html(case):
             e(f["path"]), e(f["type"]), f["size"], e(f["mtime"]), e(f["sha256"]), e(m))
     srcs = sorted({t["source"] for t in case["timeline"]})
     chips = "".join('<button class="chip on" data-src="%s">%s</button>' % (e(s), e(s)) for s in srcs)
+    iocrows = "".join('<tr><td><span class="tag">%s</span></td><td class="mono">%s</td><td class="mono sub">%s</td></tr>' % (
+        e(x["type"]), e(x["value"]), e(x["source"])) for x in case.get("iocs", []))
+    brows = ""
+    for b in case.get("browsers", []):
+        urls = "".join('<li class="mono sub">%s</li>' % e(u) for u in b.get("top_urls", [])[:10])
+        brows += '<div class="card"><b>%s</b> <span class="sub mono">%s</span><div class="sub">%s: %d · %s: %d · %s: %d</div><ol style="margin:6px 0">%s</ol></div>' % (
+            e(b.get("profile") or "?"), e(b.get("path", "")),
+            bi("زيارات", "visits"), b.get("visits", 0), bi("تنزيلات", "downloads"), b.get("downloads", 0),
+            bi("عمليات بحث", "searches"), b.get("searches", 0), urls)
+    ioc_sec = ('<h2>%s</h2><div class="wrap"><table><tr><th>%s</th><th>%s</th><th>%s</th></tr>%s</table></div>' % (
+        bi("مؤشرات الاختراق المستخرجة (IOCs)", "Extracted indicators of compromise (IOCs)"),
+        bi("النوع", "Type"), bi("القيمة", "Value"), bi("المصدر", "Found in"), iocrows)) if iocrows else ""
+    br_sec = ('<h2>%s</h2>%s' % (bi("آثار المتصفح", "Browser artifacts"), brows)) if brows else ""
     c = case["case"]
     return """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Forensic Investigator - %(id)s</title><style>
@@ -441,9 +654,11 @@ footer{color:var(--mut);font-size:12.5px;margin-top:40px;text-align:center}
 <h2>%(h_sum)s</h2><div class="grid">%(sev_cards)s
 <div class="card"><b>%(nfiles)d</b><small>%(l_files)s</small></div><div class="card"><b>%(nev)d</b><small>%(l_events)s</small></div><div class="card"><b>%(ntl)d</b><small>%(l_tl)s</small></div></div>
 <h2>%(h_find)s</h2><div class="wrap"><table><tr><th>%(c_sev)s</th><th>%(c_find)s</th><th>%(c_ref)s</th></tr>%(frows)s</table></div>
+%(ioc_sec)s
 <h2>%(h_tl)s</h2><div class="tools"><input type="search" id="q" placeholder="%(ph)s">%(chips)s</div>
 <div class="wrap"><table id="tl"><tr><th>%(c_time)s</th><th>%(c_src)s</th><th>%(c_code)s</th><th>%(c_desc)s</th></tr>%(trows)s</table></div>
 <h2>%(h_files)s</h2><div class="wrap"><table><tr><th>%(c_path)s</th><th>%(c_type)s</th><th>%(c_size)s</th><th>%(c_mod)s</th><th>SHA-256</th><th>%(c_meta)s</th></tr>%(firows)s</table></div>
+%(br_sec)s
 <footer>%(foot)s</footer></main>
 <script>
 const L=document.documentElement;document.getElementById('lang').onclick=function(){const en=L.lang==='ar';L.lang=en?'en':'ar';L.dir=en?'ltr':'rtl';this.textContent=en?'العربية':'English'};
@@ -464,6 +679,7 @@ q.oninput=f;chips.forEach(c=>c.onclick=()=>{c.classList.toggle('on');f()});
         c_time=bi("الوقت (UTC)", "Time (UTC)"), c_src=bi("المصدر", "Source"), c_code=bi("النوع", "Type"), c_desc=bi("الوصف", "Description"),
         h_files=bi("جرد الملفات والبيانات الوصفية", "File inventory and metadata"), c_path=bi("المسار", "Path"), c_type=bi("النوع الحقيقي", "Real type"),
         c_size=bi("الحجم", "Size"), c_mod=bi("آخر تعديل", "Modified"), c_meta=bi("بيانات وصفية", "Metadata"), firows=firows,
+        ioc_sec=ioc_sec, br_sec=br_sec,
         foot=bi("أُنشئ بواسطة Forensic Investigator. الأداة للقراءة فقط ولا تعدل الأدلة. استخدمها فقط على أدلة مصرّح لك بفحصها.",
                 "Generated by Forensic Investigator. Read-only: the evidence is never modified. Use only on evidence you are authorized to examine."))
 
@@ -489,15 +705,40 @@ def investigate(root, case_id="CASE-001", investigator="Analyst", year=None):
                 p = os.path.join(root, f["path"])
                 y = year or dt.datetime.fromtimestamp(os.stat(p).st_mtime, UTC).year
                 events += detect_and_parse(p, y)
+    # browser history artifacts (Chrome History / Firefox places.sqlite), read-only
+    browsers = []
+    for f in files:
+        base = os.path.basename(f["path"]).lower()
+        if base in ("history", "places.sqlite"):
+            bev, summ = parse_browser_db(os.path.join(root, f["path"]))
+            if summ.get("profile"):
+                summ["path"] = f["path"]
+                browsers.append(summ)
+                events += bev
+    events = [e for e in events if e.get("ts")] + [e for e in events if not e.get("ts")]
     events.sort(key=lambda x: x["ts"])
     findings = analyse(files, events)
     timeline = build_timeline(files, events)
+    # aggregate IOCs across all files
+    iocs = []
+    for f in files:
+        io = f.get("iocs") or {}
+        for typ, key in (("ip", "ips"), ("url", "urls"), ("email", "emails")):
+            for v in io.get(key) or []:
+                iocs.append({"type": typ, "value": v, "source": f["path"]})
+    seen = set(); dedup = []
+    for x in iocs:
+        k = (x["type"], x["value"])
+        if k not in seen:
+            seen.add(k); dedup.append(x)
     ev_hash = hashlib.sha256("".join(sorted(f["sha256"] for f in files)).encode()).hexdigest()
     return {"case": {"id": case_id, "investigator": investigator, "generated": dt.datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
                      "root": root, "evidence_hash": ev_hash, "tool_version": __version__},
             "summary": {"files": len(files), "events": len(events), "timeline": len(timeline), "findings": len(findings),
+                        "iocs": len(dedup), "browsers": len(browsers),
                         "by_severity": dict(Counter(f["severity"] for f in findings))},
-            "findings": findings, "timeline": timeline, "files": files}
+            "findings": findings, "timeline": timeline, "files": files,
+            "iocs": dedup[:500], "browsers": browsers}
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Forensic Investigator: analyze an evidence folder (read-only) and generate an investigation report.")
@@ -706,6 +947,19 @@ def write_report_files(case, out):
     with open(sp, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f); w.writerow(["path", "size", "md5", "sha1", "sha256"])
         for x in case["files"]: w.writerow([x["path"], x["size"], x["md5"], x["sha1"], x["sha256"]])
+    # chain-of-custody record: who/when/what, with the evidence fingerprint
+    c = case["case"]
+    with open(os.path.join(out, "custody.txt"), "w", encoding="utf-8") as f:
+        f.write("CHAIN OF CUSTODY / سجل حيازة الأدلة\n")
+        f.write("Case ID: %s\nInvestigator: %s\n" % (c["id"], c["investigator"]))
+        f.write("Evidence root: %s\n" % c["root"])
+        f.write("Acquired/analyzed (UTC): %s\n" % c["generated"])
+        f.write("Tool: Forensic Investigator v%s (read-only)\n" % c["tool_version"])
+        f.write("Files examined: %d | Log events: %d | Timeline entries: %d\n" % (
+            case["summary"]["files"], case["summary"]["events"], case["summary"]["timeline"]))
+        f.write("Evidence fingerprint (SHA-256 over all file hashes):\n%s\n" % c["evidence_hash"])
+        f.write("Companion files: report.html, report.json, timeline.csv, hashes.csv\n")
+        f.write("Integrity rule: the evidence folder was opened read-only; hashes.csv allows re-verification at any later time.\n")
     return {"html": hp, "json": jp, "csv": cp, "hashes": sp}
 
 

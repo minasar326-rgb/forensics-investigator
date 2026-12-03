@@ -56,7 +56,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete v1.1.0 -y --cleanup-tag -R ${{ github.repository }} 2>/dev/null || true
-          gh release create v1.1.0 dist/forensics-investigator-linux dist/forensics-investigator-windows.exe -R ${{ github.repository }} \
-            --title "Forensic Investigator v1.1.0" \
+          gh release delete v1.2.0 -y --cleanup-tag -R ${{ github.repository }} 2>/dev/null || true
+          gh release create v1.2.0 dist/forensics-investigator-linux dist/forensics-investigator-windows.exe -R ${{ github.repository }} \
+            --title "Forensic Investigator v1.2.0" \
             --notes "Digital forensics triage app (read-only, authorized evidence only). Download forensics-investigator-windows.exe for Windows (double-click) or forensics-investigator-linux for Kali/Linux (chmod +x, then run). A page opens in your browser: enter the evidence folder (or use the demo data button) and click Investigate. See README for details."
